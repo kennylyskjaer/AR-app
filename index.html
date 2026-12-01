@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Vindue AR</title>
 <style>
-:root{--ink:#14181b;--bg:#f4f1ea;--acc:#e4572e}
+:root{--ink:#14181b;--bg:#f4f1ea;--acc:#e4572e;--sun:#f2b134}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 #intro{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:32px 24px;max-width:560px;margin:auto}
@@ -19,40 +19,49 @@ button:disabled{opacity:.45}
 #ui{position:fixed;inset:0;pointer-events:none;display:none;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 #ui.on{display:flex}
 #top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-#hint{background:#000a;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;max-width:70%}
-#panel{pointer-events:auto;background:#fffffff0;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+#msgs{display:flex;flex-direction:column;gap:6px;max-width:75%}
+.msg{background:#000a;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px}
+#meas{font-weight:600}
+#meas:empty{display:none}
+#panel{pointer-events:auto;background:#fffffff0;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow-y:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex:none}
 .chip{flex:none;min-height:40px;padding:0 12px;font-size:14px;border-radius:20px}
 .chip.on{background:var(--ink);color:#fff}
 #types .chip{font-weight:600}
 #types .chip.on{background:var(--acc)}
+#sunBtn.on{background:var(--sun);color:var(--ink);font-weight:700}
 label{font-size:13px;display:flex;flex-direction:column;gap:2px;flex:1;min-width:130px}
 input[type=range]{width:100%;height:32px}
 #exit{pointer-events:auto;min-height:40px}
 .mode{display:flex;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px #0003}
 .mode button{border-radius:0;box-shadow:none;min-height:40px;font-size:14px}
 .mode button.on{background:var(--ink);color:#fff}
-#info{font-size:13px;opacity:.75}
+#info,#sunInfo{font-size:13px;opacity:.8}
+#sunBox{display:flex;flex-direction:column;gap:6px;border-top:1px solid #0001;padding-top:8px}
+#sunBox[hidden]{display:none}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}</script>
 </head>
 <body>
 <section id="intro">
   <h1>Vinduer i AR</h1>
-  <p class="lead">Se ovenlys på skråtag og fladt tag, og facade- og gavlvinduer, i fuld størrelse – før du bestiller.</p>
+  <p class="lead">Se ovenlys på skråtag og fladt tag, og facade- og gavlvinduer, i fuld størrelse. Med rigtigt sollys for dato og klokkeslæt.</p>
   <ol>
     <li>Vælg vinduestype og størrelse.</li>
-    <li>Peg mod loft, tag eller væg, og bevæg telefonen langsomt.</li>
-    <li>Tryk på skærmen, når ringen vises. Justér bagefter.</li>
+    <li>Peg mod loft, tag eller væg, og bevæg telefonen langsomt. Godt lys hjælper.</li>
+    <li>Tryk for at placere. Slå <b>Sollys</b> til for at se lysindfaldet.</li>
   </ol>
   <button class="primary" id="start" disabled>Starter…</button>
-  <div id="status">Kræver Android med Google Play Services for AR og Chrome.</div>
+  <div id="status">Kræver Android med Google Play Services for AR og Chrome. Tillad placering, så solens position bliver rigtig.</div>
 </section>
 
 <div id="ui">
   <div id="top">
-    <div id="hint">Bevæg telefonen langsomt for at finde en flade…</div>
+    <div id="msgs"><div class="msg" id="hint">Bevæg telefonen langsomt…</div><div class="msg" id="meas"></div></div>
     <button id="exit">Luk</button>
   </div>
   <div id="panel">
@@ -61,6 +70,15 @@ input[type=range]{width:100%;height:32px}
     <div class="row">
       <div class="mode"><button id="mSurf" class="on">Flade</button><button id="mFree">Fri (langt væk)</button></div>
       <button id="place">Placér</button>
+      <button id="sunBtn">Sollys</button>
+    </div>
+    <div id="sunBox" hidden>
+      <div id="sunInfo"></div>
+      <div class="row">
+        <label>Dato: <span id="dayV"></span><input type="range" id="day" min="1" max="365" step="1"></label>
+        <label>Klokken: <span id="timeV"></span><input type="range" id="time" min="240" max="1320" step="15"></label>
+      </div>
+      <label>Nord-korrektion: <span id="northV">0°</span><input type="range" id="north" min="-45" max="45" step="1" value="0"></label>
     </div>
     <div class="row">
       <label>Drejning <input type="range" id="rot" min="-180" max="180" step="5" value="0"></label>
@@ -78,23 +96,41 @@ input[type=range]{width:100%;height:32px}
 
 <script type="module">
 import * as THREE from 'three';
+import { XREstimatedLight } from 'three/addons/webxr/XREstimatedLight.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 {
 const $ = id => document.getElementById(id);
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+const DIRS = ['N','NØ','Ø','SØ','S','SV','V','NV'];
+const dirName = h => DIRS[Math.round(((h%360)+360)%360/45)%8];
+const norm360 = h => ((h%360)+360)%360;
+
+// ---------- Himmel-tekstur (vises i ovenlysvinduer) ----------
+function skyTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#3f7fc4'); gr.addColorStop(1,'#b9d5ec');
+  x.fillStyle = gr; x.fillRect(0,0,256,256);
+  for (const [cx,cy,r] of [[60,70,40],[95,60,30],[180,150,46],[215,140,30],[120,210,28]]){
+    const rg = x.createRadialGradient(cx,cy,0,cx,cy,r); rg.addColorStop(0,'#ffffffcc'); rg.addColorStop(1,'#ffffff00');
+    x.fillStyle = rg; x.beginPath(); x.arc(cx,cy,r,0,7); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 
 // ---------- Materialer ----------
 const M = {
-  alu:   new THREE.MeshStandardMaterial({color:0x3a3d40, metalness:.5, roughness:.45}),
-  white: new THREE.MeshStandardMaterial({color:0xf2f2f0, roughness:.6}),
+  alu:   new THREE.MeshStandardMaterial({color:0x3a3d40, metalness:.6, roughness:.35}),
+  white: new THREE.MeshStandardMaterial({color:0xf2f2f0, roughness:.5}),
   curb:  new THREE.MeshStandardMaterial({color:0x9a9ea2, roughness:.7}),
-  glass: new THREE.MeshStandardMaterial({color:0x6d8fa3, metalness:.7, roughness:.08, transparent:true, opacity:.6}),
-  dome:  new THREE.MeshStandardMaterial({color:0xcfe3ee, metalness:.2, roughness:.05, transparent:true, opacity:.5, side:THREE.DoubleSide})
+  glass: new THREE.MeshPhysicalMaterial({color:0xa9c3d2, metalness:.1, roughness:.03, transparent:true, opacity:.4, envMapIntensity:1.6}),
+  dome:  new THREE.MeshPhysicalMaterial({color:0xe3eef4, metalness:.05, roughness:.04, transparent:true, opacity:.45, side:THREE.DoubleSide, envMapIntensity:1.4}),
+  sky:   new THREE.MeshBasicMaterial({map:skyTexture(), transparent:true, opacity:.9, side:THREE.DoubleSide, depthWrite:false})
 };
 const box = (w,h,d) => new THREE.BoxGeometry(w,h,d);
 const add = (g, geo, mat, x=0, y=0, z=0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); g.add(m); return m; };
+const plane = (w,h) => new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2);
 
-// Alle vinduer bygges i lokalt XZ-plan: Y = fladens normal, -Z = "op" (op ad taget / op ad væggen).
-
-// Ovenlys i skråtag (rammen ligger oven på tagfladen)
+// Lokalt koordinatsystem: Y = fladens normal, -Z = "op" (op ad taget / væggen).
 function buildSky(s){
   const g = new THREE.Group(), W = s.w/100, H = s.h/100, f = .06, t = .05;
   add(g, box(W+.1, .015, H+.1), M.alu, 0, .008, 0);
@@ -102,11 +138,10 @@ function buildSky(s){
   add(g, box(W, t, f), M.alu, 0, t/2+.015,  H/2-f/2);
   add(g, box(f, t, H), M.alu, -W/2+f/2, t/2+.015, 0);
   add(g, box(f, t, H), M.alu,  W/2-f/2, t/2+.015, 0);
+  add(g, plane(W-2*f, H-2*f), M.sky, 0, .025, 0);
   add(g, box(W-2*f, .01, H-2*f), M.glass, 0, t*.7+.015, 0);
   return g;
 }
-
-// Ovenlys til fladt tag: opstander + kuppel eller plan glas
 function buildFlat(s){
   const g = new THREE.Group(), W = s.w/100, H = s.h/100, c = .08, ch = .15;
   add(g, box(W, ch, c), M.curb, 0, ch/2, -H/2+c/2);
@@ -114,16 +149,13 @@ function buildFlat(s){
   add(g, box(c, ch, H-2*c), M.curb, -W/2+c/2, ch/2, 0);
   add(g, box(c, ch, H-2*c), M.curb,  W/2-c/2, ch/2, 0);
   add(g, box(W+.04, .03, H+.04), M.alu, 0, ch+.015, 0);
+  add(g, plane(W-2*c, H-2*c), M.sky, 0, .02, 0);
   if (s.dome){
     const d = add(g, new THREE.SphereGeometry(.5, 40, 12, 0, Math.PI*2, 0, Math.PI/2), M.dome, 0, ch+.03, 0);
     d.scale.set(W, Math.min(W,H)*.35, H);
-  } else {
-    add(g, box(W-.02, .02, H-.02), M.glass, 0, ch+.04, 0);
-  }
+  } else add(g, box(W-.02, .02, H-.02), M.glass, 0, ch+.04, 0);
   return g;
 }
-
-// Facade-/gavlvindue: sidder i væggen, med sprosser og sålbænk
 function buildFacade(s){
   if (s.tri) return buildTriangle(s);
   const g = new THREE.Group(), W = s.w/100, H = s.h/100, f = .07, d = .1, n = s.n || 1;
@@ -133,26 +165,29 @@ function buildFacade(s){
   add(g, box(f, d, H), M.white,  W/2-f/2, 0, 0);
   for (let i = 1; i < n; i++) add(g, box(f*.8, d, H-2*f), M.white, -W/2 + i*W/n, 0, 0);
   add(g, box(W-2*f, .01, H-2*f), M.glass, 0, 0, 0);
-  add(g, box(W+.08, .04, .03), M.alu, 0, .06, H/2+.015);   // sålbænk
+  add(g, box(W+.08, .04, .03), M.alu, 0, .06, H/2+.015);
   return g;
 }
-
-// Trekantet gavlvindue (glasgavl under kip)
+function triPoints(W, H){ return [new THREE.Vector2(-W/2,-H/2), new THREE.Vector2(W/2,-H/2), new THREE.Vector2(0,H/2)]; }
 function buildTriangle(s){
   const g = new THREE.Group(), W = s.w/100, H = s.h/100, f = .08;
-  const A = new THREE.Vector2(-W/2,-H/2), B = new THREE.Vector2(W/2,-H/2), C = new THREE.Vector2(0,H/2);
+  const [A,B,C] = triPoints(W,H);
   const a = B.distanceTo(C), b = A.distanceTo(C), c = A.distanceTo(B), p = a+b+c;
   const I = new THREE.Vector2((a*A.x+b*B.x+c*C.x)/p, (a*A.y+b*B.y+c*C.y)/p);
-  const r = (W*H/2) / (p/2), k = (r-f)/r;
+  const r = (W*H/2)/(p/2), k = (r-f)/r;
   const inner = [A,B,C].map(v => v.clone().sub(I).multiplyScalar(k).add(I));
-  const outer = new THREE.Shape([A,B,C]);
-  outer.holes.push(new THREE.Path([inner[0], inner[2], inner[1]]));
-  const frame = new THREE.ExtrudeGeometry(outer, {depth:.1, bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,-.05,0);
-  add(g, frame, M.white);
+  const outer = new THREE.Shape([A,B,C]); outer.holes.push(new THREE.Path([inner[0], inner[2], inner[1]]));
+  add(g, new THREE.ExtrudeGeometry(outer, {depth:.1, bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,-.05,0), M.white);
   add(g, new THREE.ShapeGeometry(new THREE.Shape(inner)).rotateX(-Math.PI/2), M.glass);
-  const mid = (inner[2].y - inner[0].y);
-  add(g, box(f*.8, .1, mid), M.white, 0, 0, -(inner[0].y + mid/2));      // midterpost
+  const mid = inner[2].y - inner[0].y;
+  add(g, box(f*.8, .1, mid), M.white, 0, 0, -(inner[0].y + mid/2));
   return g;
+}
+// Glasflade-hjørner i lokale koordinater (bruges til lysindfald)
+function corners(s){
+  const W = s.w/100, H = s.h/100;
+  if (s.tri) return triPoints(W,H).map(v => new THREE.Vector3(v.x, 0, -v.y));
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z]) => new THREE.Vector3(x*W/2, 0, z*H/2));
 }
 
 const TYPES = [
@@ -173,32 +208,51 @@ const placed = []; let active = null;
 // ---------- three.js ----------
 const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
 renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.xr.enabled = true; renderer.domElement.style.display = 'none';
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .01, 60);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1,3,2); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .01, 80);
+
+// Standardlys + reserve-refleksioner, indtil telefonen leverer målt lys
+const defLight = new THREE.Group();
+defLight.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
+const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(1,3,2); defLight.add(dl);
+scene.add(defLight);
+const defEnv = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+scene.environment = defEnv;
+let lightMeasured = false;
+const xrLight = new XREstimatedLight(renderer);
+xrLight.addEventListener('estimationstart', () => {
+  scene.add(xrLight); scene.remove(defLight); lightMeasured = true;
+  if (xrLight.environment) scene.environment = xrLight.environment;
+});
+xrLight.addEventListener('estimationend', () => { scene.add(defLight); scene.remove(xrLight); scene.environment = defEnv; lightMeasured = false; });
+
+const sunL = new THREE.DirectionalLight(0xfff0d0, 0); scene.add(sunL, sunL.target);
+const sunGroup = new THREE.Group(); scene.add(sunGroup);
+const patchMat = new THREE.MeshBasicMaterial({color:0xffe9b0, transparent:true, opacity:.38, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
+const beamMat  = new THREE.MeshBasicMaterial({color:0xfff2cc, transparent:true, opacity:.07, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
 
 const reticle = new THREE.Mesh(new THREE.RingGeometry(.07,.09,40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff}));
 reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 
 function build(type, size, ghost){
   const g = type.build(size);
-  if (ghost) g.traverse(o => { if (o.material){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .4; }});
+  if (ghost) g.traverse(o => { if (o.material){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= .55; }});
   return g;
 }
 let ghost = null;
 function makeGhost(){ if (ghost) scene.remove(ghost); ghost = build(T(), S(), true); ghost.visible = false; scene.add(ghost); }
 
-// Orientering: Y = normal, -Z = op ad fladen (ved vandrette flader: væk fra brugeren)
+// ---------- Orientering ----------
 const AX_Y = new THREE.Vector3(0,1,0), AX_X = new THREE.Vector3(1,0,0);
 const vN = new THREE.Vector3(), vU = new THREE.Vector3(), vX = new THREE.Vector3(), vZ = new THREE.Vector3(), mB = new THREE.Matrix4();
 const camPos = new THREE.Vector3(), camQ = new THREE.Quaternion(), fwd = new THREE.Vector3();
 function alignBase(qPose, out){
   vN.set(0,1,0).applyQuaternion(qPose);
   vU.set(0,1,0).addScaledVector(vN, -vN.y);
-  if (vU.lengthSq() < .02){                         // vandret flade
+  if (vU.lengthSq() < .02){
     fwd.set(0,0,-1).applyQuaternion(camQ);
     vU.copy(fwd).addScaledVector(vN, -fwd.dot(vN));
     if (vU.lengthSq() < 1e-4) vU.set(0,0,-1);
@@ -208,41 +262,118 @@ function alignBase(qPose, out){
 }
 const qY = new THREE.Quaternion(), qX = new THREE.Quaternion();
 function orient(obj, baseQ, rot, tilt){
-  qY.setFromAxisAngle(AX_Y, THREE.MathUtils.degToRad(rot));
-  qX.setFromAxisAngle(AX_X, THREE.MathUtils.degToRad(tilt));
+  qY.setFromAxisAngle(AX_Y, rot*D2R); qX.setFromAxisAngle(AX_X, tilt*D2R);
   obj.quaternion.copy(baseQ).multiply(qY).multiply(qX);
 }
 
+// ---------- Kompas: kobler AR-rummet til verdenshjørnerne ----------
+let ori = null, oriT = 0, offS = 0, offC = 0, hasCompass = false;
+addEventListener('deviceorientationabsolute', e => { if (e.alpha != null){ ori = e; oriT = performance.now(); } });
+function deviceHeading(e){   // retning kameraet peger (bagsiden af telefonen), grader fra nord
+  const a = e.alpha*D2R, b = e.beta*D2R, g = e.gamma*D2R;
+  const vx = -Math.sin(g)*Math.cos(a) - Math.cos(g)*Math.sin(b)*Math.sin(a);
+  const vy = -Math.sin(g)*Math.sin(a) + Math.cos(g)*Math.sin(b)*Math.cos(a);
+  return norm360(Math.atan2(vx, vy)*R2D);
+}
+const xrYaw = v => Math.atan2(v.x, -v.z)*R2D;                // vandret retning i AR-rummet
+const northOffset = () => Math.atan2(offS, offC)*R2D + (+$('north').value);
+const headingOf = v => norm360(xrYaw(v) + northOffset());
+function sampleCompass(){
+  if (!ori || performance.now() - oriT > 1500 || Math.abs(ori.beta) < 45 || Math.abs(ori.beta) > 135) return;
+  fwd.set(0,0,-1).applyQuaternion(camQ);
+  const off = (deviceHeading(ori) - xrYaw(fwd))*D2R, k = hasCompass ? .02 : 1;
+  offS = offS*(1-k) + Math.sin(off)*k; offC = offC*(1-k) + Math.cos(off)*k; hasCompass = true;
+}
+
+// ---------- Solens position (forenklet astronomisk formel) ----------
+let lat = 56.15, lon = 10.2, hasGPS = false;
+function sunPos(date){
+  const d = (date.getTime() - 946728000000)/86400000;
+  const g = (357.529 + .98560028*d)*D2R, q = 280.459 + .98564736*d;
+  const L = (q + 1.915*Math.sin(g) + .02*Math.sin(2*g))*D2R, e = (23.439 - .00000036*d)*D2R;
+  const ra = Math.atan2(Math.cos(e)*Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e)*Math.sin(L));
+  const H = ((18.697374558 + 24.06570982441908*d)*15 + lon)*D2R - ra, la = lat*D2R;
+  const alt = Math.asin(Math.sin(la)*Math.sin(dec) + Math.cos(la)*Math.cos(dec)*Math.cos(H));
+  const az = Math.atan2(-Math.cos(dec)*Math.sin(H), Math.sin(dec)*Math.cos(la) - Math.cos(dec)*Math.cos(H)*Math.sin(la));
+  return {alt: alt*R2D, az: norm360(az*R2D)};
+}
+const MONTHS = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+function simDate(){
+  const dt = new Date(new Date().getFullYear(), 0, +$('day').value);
+  const m = +$('time').value; dt.setHours(Math.floor(m/60), m%60, 0, 0); return dt;
+}
+let sunOn = false, floorY = null;
+const sunVec = new THREE.Vector3();
+
+function updateSun(){
+  sunGroup.children.forEach(c => c.geometry.dispose()); sunGroup.clear();
+  const dt = simDate();
+  $('dayV').textContent = `${dt.getDate()}. ${MONTHS[dt.getMonth()]}`;
+  $('timeV').textContent = `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+  $('northV').textContent = `${$('north').value}°`;
+  if (!sunOn){ sunL.intensity = 0; return; }
+  const sp = sunPos(dt);
+  const th = (sp.az - northOffset())*D2R, ca = Math.cos(sp.alt*D2R);
+  sunVec.set(ca*Math.sin(th), Math.sin(sp.alt*D2R), -ca*Math.cos(th));
+  sunL.position.copy(camPos).addScaledVector(sunVec, 10); sunL.target.position.copy(camPos);
+  sunL.intensity = sp.alt > 0 ? 2.5 : 0;
+  const warn = !hasCompass ? ' · Kompas mangler – brug nord-korrektion' : '';
+  $('sunInfo').textContent = sp.alt > 0
+    ? `Solen står ${Math.round(sp.alt)}° over horisonten mod ${dirName(sp.az)} (${Math.round(sp.az)}°)${hasGPS ? '' : ' · position: Aarhus'}${warn}`
+    : `Solen er under horisonten${warn}`;
+  if (sp.alt <= 1) return;
+  const fy = floorY ?? camPos.y - 1.4;
+  for (const it of placed){
+    it.group.updateMatrixWorld();
+    const out = new THREE.Vector3(0,1,0).applyQuaternion(it.group.quaternion).multiplyScalar(it.outSign);
+    if (sunVec.dot(out) <= .02) continue;                      // solen rammer ikke glasset udefra
+    const P = it.corners.map(c => c.clone().applyMatrix4(it.group.matrixWorld));
+    const Q = P.map(p => { const t = (p.y - fy)/sunVec.y; return t > 0 && t < 25 ? p.clone().addScaledVector(sunVec, -t).setY(fy + .005) : null; });
+    if (Q.some(q => !q)) continue;
+    const fan = [];
+    for (let i = 1; i < Q.length-1; i++) fan.push(Q[0], Q[i], Q[i+1]);
+    const beam = [];
+    for (let i = 0; i < P.length; i++){ const j = (i+1)%P.length; beam.push(P[i],P[j],Q[j], P[i],Q[j],Q[i]); }
+    sunGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(fan), patchMat));
+    sunGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(beam), beamMat));
+  }
+}
+
+// ---------- Placering ----------
 const candPos = new THREE.Vector3(), candQ = new THREE.Quaternion(), poseQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
-let hasCand = false;
+let hasCand = false, floating = false, lastHint = '', lastMeas = '';
+function surfaceText(n, p){
+  const out = n.clone(); if (out.dot(camPos.clone().sub(p)) > 0) out.negate();   // siden væk fra dig = udadvendt
+  const pitch = Math.round(Math.acos(Math.min(1, Math.abs(n.y)))*R2D);
+  const hz = Math.hypot(out.x, out.z);
+  if (pitch < 4) return `Vandret flade (${pitch}°)`;
+  const what = pitch > 80 ? 'Væg' : 'Hældning ' + pitch + '°';
+  if (!hasCompass || hz < .1) return what;
+  const h = headingOf(out); return `${what} · vender mod ${dirName(h)} (${Math.round(h)}°)`;
+}
 function placeWindow(){
   if (!hasCand) return;
   const g = build(T(), S());
   g.position.copy(candPos);
-  const item = {group:g, baseQ:candQ.clone(), rot:+$('rot').value, tilt:+$('tilt').value, type:T(), size:S()};
+  const item = {group:g, baseQ:candQ.clone(), rot:+$('rot').value, tilt:+$('tilt').value, type:T(), size:S(), corners:corners(S())};
   orient(g, item.baseQ, item.rot, item.tilt);
-  scene.add(g); placed.push(item); active = item; updateInfo();
+  const n = new THREE.Vector3(0,1,0).applyQuaternion(g.quaternion);
+  item.outSign = n.dot(camPos.clone().sub(candPos)) > 0 ? -1 : 1;
+  item.meas = floating || mode === 'free' ? '' : surfaceText(n, candPos);
+  scene.add(g); placed.push(item); active = item; updateInfo(); updateSun();
 }
 function updateInfo(){
   const s = active ? active.size : S();
-  $('info').textContent = `${placed.length} placeret · ${s.code} (${s.w}×${s.h} cm)`;
+  $('info').textContent = `${placed.length} placeret · ${s.code} (${s.w}×${s.h} cm)${active && active.meas ? ' · ' + active.meas : ''}`;
 }
 
 // ---------- UI ----------
-function renderTypes(){
-  $('types').innerHTML = TYPES.map((t,i) => `<button class="chip${i===typeIdx?' on':''}" data-i="${i}">${t.name}</button>`).join('');
-}
-function renderSizes(){
-  $('sizes').innerHTML = T().sizes.map((s,i) => `<button class="chip${i===sizeIdx?' on':''}" data-i="${i}">${s.code}</button>`).join('');
-}
-function setHint(){
-  lastHint = '';
-  if (mode === 'free') $('hint').textContent = 'Indstil afstanden, sigt og tryk Placér. Justér hældning bagefter.';
-}
+const renderTypes = () => $('types').innerHTML = TYPES.map((t,i) => `<button class="chip${i===typeIdx?' on':''}" data-i="${i}">${t.name}</button>`).join('');
+const renderSizes = () => $('sizes').innerHTML = T().sizes.map((s,i) => `<button class="chip${i===sizeIdx?' on':''}" data-i="${i}">${s.code}</button>`).join('');
+function setHint(){ lastHint = ''; if (mode === 'free') $('hint').textContent = 'Indstil afstanden, sigt og tryk Placér. Justér hældning bagefter.'; }
 $('types').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
-  typeIdx = +b.dataset.i; sizeIdx = T().def; active = null;
-  $('tilt').value = 0; $('rot').value = 0;
+  typeIdx = +b.dataset.i; sizeIdx = T().def; active = null; $('tilt').value = 0; $('rot').value = 0;
   renderTypes(); renderSizes(); makeGhost(); setHint(); updateInfo();
 });
 $('sizes').addEventListener('click', e => {
@@ -251,13 +382,15 @@ $('sizes').addEventListener('click', e => {
   if (active && active.type === T()){
     const {group, baseQ, rot, tilt} = active;
     const g = build(T(), S()); g.position.copy(group.position); orient(g, baseQ, rot, tilt);
-    scene.remove(group); scene.add(g); active.group = g; active.size = S();
+    scene.remove(group); scene.add(g); active.group = g; active.size = S(); active.corners = corners(S()); updateSun();
   }
   updateInfo();
 });
 for (const id of ['rot','tilt']) $(id).addEventListener('input', () => {
-  if (active){ active[id] = +$(id).value; orient(active.group, active.baseQ, active.rot, active.tilt); }
+  if (active){ active[id] = +$(id).value; orient(active.group, active.baseQ, active.rot, active.tilt); updateSun(); }
 });
+for (const id of ['day','time','north']) $(id).addEventListener('input', updateSun);
+$('sunBtn').onclick = () => { sunOn = !sunOn; $('sunBtn').classList.toggle('on', sunOn); $('sunBox').hidden = !sunOn; updateSun(); };
 $('dist').addEventListener('input', () => $('distV').textContent = (+$('dist').value).toFixed(1)+' m');
 function setMode(m){
   mode = m; $('mSurf').classList.toggle('on', m==='surf'); $('mFree').classList.toggle('on', m==='free');
@@ -266,18 +399,24 @@ function setMode(m){
 $('mSurf').onclick = () => setMode('surf');
 $('mFree').onclick = () => setMode('free');
 $('place').onclick = () => { active = null; placeWindow(); };
-$('undo').onclick = () => { const it = placed.pop(); if (it) scene.remove(it.group); active = placed.at(-1) || null; updateInfo(); };
-$('clear').onclick = () => { placed.splice(0).forEach(it => scene.remove(it.group)); active = null; updateInfo(); };
+$('undo').onclick = () => { const it = placed.pop(); if (it) scene.remove(it.group); active = placed.at(-1) || null; updateInfo(); updateSun(); };
+$('clear').onclick = () => { placed.splice(0).forEach(it => scene.remove(it.group)); active = null; updateInfo(); updateSun(); };
 $('panel').addEventListener('beforexrselect', e => e.preventDefault());
 $('top').addEventListener('beforexrselect', e => e.preventDefault());
-renderTypes(); renderSizes();
+{ // standard: dags dato, kl. 12 (eller nu, hvis det er dag)
+  const now = new Date(), start = new Date(now.getFullYear(), 0, 0);
+  $('day').value = Math.min(365, Math.floor((now - start)/86400000));
+  const m = now.getHours()*60 + now.getMinutes(); $('time').value = m >= 480 && m <= 1200 ? Math.round(m/15)*15 : 720;
+}
+renderTypes(); renderSizes(); updateSun();
 
 // ---------- AR-session ----------
 let session = null, hitSource = null;
 async function startAR(){
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { lat = p.coords.latitude; lon = p.coords.longitude; hasGPS = true; updateSun(); }, () => {}, {timeout:10000, maximumAge:3600000});
   try{
     session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay'], domOverlay:{root:$('ui')}
+      requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay','light-estimation'], domOverlay:{root:$('ui')}
     });
   }catch(err){ $('status').textContent = 'Kunne ikke starte AR: ' + err.message; return; }
   renderer.xr.setReferenceSpaceType('local');
@@ -291,14 +430,16 @@ async function startAR(){
 $('exit').onclick = () => session && session.end();
 
 const faceCam = new THREE.Quaternion().setFromAxisAngle(AX_X, Math.PI/2);
-let floating = false, lastHint = '';
+let frameN = 0;
 renderer.setAnimationLoop((t, frame) => {
   if (frame && hitSource){
     const xrCam = renderer.xr.getCamera();
     xrCam.getWorldPosition(camPos); xrCam.getWorldQuaternion(camQ);
-    hasCand = false;
     const vp = frame.getViewerPose(renderer.xr.getReferenceSpace());
     const tracking = vp && !vp.emulatedPosition;
+    if (tracking) sampleCompass();
+    hasCand = false;
+    let meas = '';
     if (mode === 'surf'){
       const res = tracking ? frame.getHitTestResults(hitSource) : [];
       const pose = res.length && res[0].getPose(renderer.xr.getReferenceSpace());
@@ -306,8 +447,9 @@ renderer.setAnimationLoop((t, frame) => {
         reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
         reticle.matrix.decompose(candPos, poseQ, tmpS);
         alignBase(poseQ, candQ); hasCand = true; floating = false;
+        if (vN.y > .9 && candPos.y < camPos.y - .6 && (floorY === null || candPos.y < floorY - .05)){ floorY = candPos.y; updateSun(); }
+        meas = surfaceText(vN.clone(), candPos);
       } else {
-        // Ingen flade: vis preview svævende 1,5 m foran kameraet, så man altid kan se vinduet
         reticle.visible = false; floating = true;
         fwd.set(0,0,-1).applyQuaternion(camQ);
         candPos.copy(camPos).addScaledVector(fwd, 1.5);
@@ -323,10 +465,12 @@ renderer.setAnimationLoop((t, frame) => {
       candPos.copy(camPos).addScaledVector(fwd, +$('dist').value);
       candQ.copy(camQ).multiply(faceCam); hasCand = true;
     }
+    if (meas !== lastMeas){ $('meas').textContent = meas; lastMeas = meas; }
     if (ghost){
       ghost.visible = hasCand;
       if (hasCand){ ghost.position.copy(candPos); orient(ghost, candQ, +$('rot').value, +$('tilt').value); }
     }
+    if (sunOn && ++frameN % 60 === 0) updateSun();   // kompasset finjusteres løbende
   }
   renderer.render(scene, camera);
 });
@@ -341,9 +485,20 @@ renderer.setAnimationLoop((t, frame) => {
 })();
 addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-// Test-krog: byg alle modeller uden AR (bruges kun til fejlsøgning)
-window.__buildAll = () => TYPES.flatMap(t => t.sizes.map(s => { const g = build(t, s); scene.add(g); return g.children.length; }));
-window.__align = (qArr) => { const q = new THREE.Quaternion(...qArr); const o = alignBase(q, new THREE.Quaternion()); return [vX.toArray(), vN.toArray(), vZ.toArray()].map(a => a.map(n => +n.toFixed(3))); };
+// Test-kroge (kun fejlsøgning)
+window.__test = {
+  buildAll: () => TYPES.flatMap(t => t.sizes.map(s => build(t, s).children.length)),
+  sun: (y,m,d,h,mi) => sunPos(new Date(Date.UTC(y,m-1,d,h,mi))),
+  heading: (a,b,g) => deviceHeading({alpha:a,beta:b,gamma:g}),
+  simulate(){ // læg et ovenlys i loftet (2,4 m) med solen tændt og tjek lyspletten på gulvet
+    camPos.set(0,1.5,0); floorY = 0; hasCompass = true; offS = 0; offC = 1;
+    candPos.set(0,2.4,-1); alignBase(new THREE.Quaternion().setFromAxisAngle(AX_X, Math.PI), candQ); hasCand = true; floating = true;
+    typeIdx = 0; sizeIdx = 1; placeWindow();
+    $('day').value = 172; $('time').value = 720; sunOn = true; updateSun();
+    return {sunInfo: $('sunInfo').textContent, meshes: sunGroup.children.length,
+      patch: sunGroup.children[0] && Array.from(sunGroup.children[0].geometry.attributes.position.array).slice(0,9).map(v => +v.toFixed(2))};
+  }
+};
 }
 </script>
 </body>
