@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Ovenlys AR</title>
+<style>
+:root{--ink:#14181b;--bg:#f4f1ea;--acc:#e4572e;--glass:#6d8fa3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#intro{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:32px 24px;max-width:560px;margin:auto}
+h1{font-size:40px;line-height:1.05;margin:0}
+.lead{font-size:17px;margin:0}
+ol{margin:0;padding-left:20px}
+button{font:inherit;border:0;border-radius:12px;min-height:48px;padding:0 18px;background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}
+button.primary{background:var(--acc);color:#fff;font-weight:700;font-size:18px}
+button:disabled{opacity:.45}
+#status{font-size:14px;opacity:.8}
+/* AR overlay */
+#ui{position:fixed;inset:0;pointer-events:none;display:none;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#ui.on{display:flex}
+#top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#hint{background:#000a;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;max-width:70%}
+#panel{pointer-events:auto;background:#fffffff0;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;min-height:40px;padding:0 12px;font-size:14px;border-radius:20px}
+.chip.on{background:var(--ink);color:#fff}
+label{font-size:13px;display:flex;flex-direction:column;gap:2px;flex:1;min-width:130px}
+input[type=range]{width:100%;height:32px}
+#exit{pointer-events:auto;min-height:40px}
+.mode{display:flex;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px #0003}
+.mode button{border-radius:0;box-shadow:none;min-height:40px;font-size:14px}
+.mode button.on{background:var(--ink);color:#fff}
+#info{font-size:13px;opacity:.75}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<section id="intro">
+  <h1>Ovenlys i AR</h1>
+  <p class="lead">Se ovenlysvinduer i fuld størrelse på dit tag eller skråloft, før du bestiller.</p>
+  <ol>
+    <li>Peg kameraet mod skråloftet eller taget, og bevæg telefonen langsomt.</li>
+    <li>Når ringen vises, trykker du på skærmen for at placere vinduet.</li>
+    <li>Justér størrelse, drejning og hældning i panelet.</li>
+  </ol>
+  <button class="primary" id="start" disabled>Starter…</button>
+  <div id="status">Kræver Android med Google Play Services for AR og Chrome.</div>
+</section>
+
+<div id="ui">
+  <div id="top">
+    <div id="hint">Bevæg telefonen langsomt for at finde en flade…</div>
+    <button id="exit">Luk</button>
+  </div>
+  <div id="panel">
+    <div class="row">
+      <div class="mode"><button id="mSurf" class="on">Flade</button><button id="mFree">Fri (fjernt tag)</button></div>
+      <button id="place">Placér</button>
+    </div>
+    <div class="chips" id="sizes"></div>
+    <div class="row">
+      <label>Drejning <input type="range" id="rot" min="-180" max="180" step="5" value="0"></label>
+      <label>Hældning <input type="range" id="tilt" min="-60" max="60" step="1" value="0"></label>
+    </div>
+    <div class="row" id="distRow" hidden>
+      <label>Afstand til tag: <span id="distV">6.0 m</span><input type="range" id="dist" min="1" max="20" step="0.25" value="6"></label>
+    </div>
+    <div class="row">
+      <button id="undo">Fjern sidste</button><button id="clear">Ryd alle</button>
+      <span id="info"></span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const $ = id => document.getElementById(id);
+// Standardmål (bredde × højde i cm) – typiske ovenlys-størrelser
+const SIZES = [
+  {code:'CK02', w:55, h:78}, {code:'MK04', w:78, h:98}, {code:'MK06', w:78, h:118},
+  {code:'MK08', w:78, h:140}, {code:'PK10', w:94, h:160}, {code:'SK06', w:114, h:118},
+  {code:'UK08', w:134, h:140}
+];
+let sizeIdx = 1, mode = 'surf';
+const placed = [];   // {group, baseQ, rot, tilt, size}
+let active = null;
+
+// --- three.js ---
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.domElement.style.display = 'none';
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 60);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1,3,2); scene.add(sun);
+
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.07, 0.09, 40).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffffff}));
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+const matFrame = new THREE.MeshStandardMaterial({color:0x3a3d40, metalness:.5, roughness:.45});
+const matSash  = new THREE.MeshStandardMaterial({color:0xf2f2f0, roughness:.6});
+const matGlass = new THREE.MeshStandardMaterial({color:0x6d8fa3, metalness:.7, roughness:.08, transparent:true, opacity:.6});
+
+// Vindue bygget i lokalt XZ-plan; Y = fladens normal. Højde langs Z (op ad taget = -Z).
+function buildWindow(s, ghost=false){
+  const g = new THREE.Group();
+  const W = s.w/100, H = s.h/100, f = 0.06, t = 0.05;
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); g.add(m); };
+  add(new THREE.BoxGeometry(W+0.1, 0.015, H+0.1), matFrame, 0, 0.008, 0);             // inddækning
+  add(new THREE.BoxGeometry(W, t, f), matFrame, 0, t/2+0.015, -H/2+f/2);              // ramme top
+  add(new THREE.BoxGeometry(W, t, f), matFrame, 0, t/2+0.015,  H/2-f/2);              // ramme bund
+  add(new THREE.BoxGeometry(f, t, H), matFrame, -W/2+f/2, t/2+0.015, 0);
+  add(new THREE.BoxGeometry(f, t, H), matFrame,  W/2-f/2, t/2+0.015, 0);
+  add(new THREE.BoxGeometry(W-2*f, 0.01, H-2*f), matGlass, 0, t*0.7+0.015, 0);        // glas
+  add(new THREE.BoxGeometry(W-2*f, 0.012, 0.03), matSash, 0, 0.002, H/2-f-0.015);     // greb-liste (indvendig)
+  if (ghost) g.traverse(o => { if (o.material){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .45; }});
+  return g;
+}
+
+let ghost = null;
+function makeGhost(){
+  if (ghost) scene.remove(ghost);
+  ghost = buildWindow(SIZES[sizeIdx], true); ghost.visible = false; scene.add(ghost);
+}
+
+const qTmp = new THREE.Quaternion(), qY = new THREE.Quaternion(), qX = new THREE.Quaternion();
+const AX_Y = new THREE.Vector3(0,1,0), AX_X = new THREE.Vector3(1,0,0);
+function orient(obj, baseQ, rot, tilt){
+  qY.setFromAxisAngle(AX_Y, THREE.MathUtils.degToRad(rot));
+  qX.setFromAxisAngle(AX_X, THREE.MathUtils.degToRad(tilt));
+  obj.quaternion.copy(baseQ).multiply(qY).multiply(qX);
+}
+
+// Aktuel kandidat-pose (fra hit-test eller fri placering)
+const candPos = new THREE.Vector3(), candQ = new THREE.Quaternion(); let hasCand = false;
+
+function placeWindow(){
+  if (!hasCand) return;
+  const s = SIZES[sizeIdx];
+  const g = buildWindow(s);
+  g.position.copy(candPos);
+  const item = {group:g, baseQ:candQ.clone(), rot:+$('rot').value, tilt:+$('tilt').value, size:s};
+  orient(g, item.baseQ, item.rot, item.tilt);
+  scene.add(g); placed.push(item); active = item; updateInfo();
+}
+function updateInfo(){
+  const s = active ? active.size : SIZES[sizeIdx];
+  $('info').textContent = `${placed.length} placeret · ${s.code} ${s.w}×${s.h} cm`;
+}
+
+// --- UI ---
+$('sizes').innerHTML = SIZES.map((s,i)=>`<button class="chip${i===sizeIdx?' on':''}" data-i="${i}">${s.code} · ${s.w}×${s.h}</button>`).join('');
+$('sizes').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  sizeIdx = +b.dataset.i;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  makeGhost();
+  if (active){ // skift størrelse på det aktive vindue
+    const {group, baseQ, rot, tilt} = active;
+    const g = buildWindow(SIZES[sizeIdx]); g.position.copy(group.position); orient(g, baseQ, rot, tilt);
+    scene.remove(group); scene.add(g); active.group = g; active.size = SIZES[sizeIdx];
+  }
+  updateInfo();
+});
+for (const id of ['rot','tilt']) $(id).addEventListener('input', () => {
+  if (active){ active[id] = +$(id).value; orient(active.group, active.baseQ, active.rot, active.tilt); }
+});
+$('dist').addEventListener('input', () => $('distV').textContent = (+$('dist').value).toFixed(1)+' m');
+function setMode(m){
+  mode = m; $('mSurf').classList.toggle('on', m==='surf'); $('mFree').classList.toggle('on', m==='free');
+  $('distRow').hidden = m !== 'free';
+  $('hint').textContent = m === 'surf' ? 'Find en flade og tryk for at placere.' : 'Indstil afstanden til taget, sigt og tryk Placér. Justér hældning bagefter.';
+}
+$('mSurf').onclick = () => setMode('surf');
+$('mFree').onclick = () => setMode('free');
+$('place').onclick = () => { active = null; placeWindow(); };
+$('undo').onclick = () => { const it = placed.pop(); if (it) scene.remove(it.group); active = placed.at(-1) || null; updateInfo(); };
+$('clear').onclick = () => { placed.splice(0).forEach(it => scene.remove(it.group)); active = null; updateInfo(); };
+// Tryk på panelet må ikke udløse placering i AR
+$('panel').addEventListener('beforexrselect', e => e.preventDefault());
+$('top').addEventListener('beforexrselect', e => e.preventDefault());
+
+// --- AR-session ---
+let session = null, hitSource = null;
+async function startAR(){
+  try{
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay','light-estimation'],
+      domOverlay:{root:$('ui')}
+    });
+  }catch(err){ $('status').textContent = 'Kunne ikke starte AR: ' + err.message; return; }
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  hitSource = await session.requestHitTestSource({space: viewer});
+  $('ui').classList.add('on'); makeGhost(); setMode('surf'); updateInfo();
+  session.addEventListener('select', () => { active = null; placeWindow(); });
+  session.addEventListener('end', () => { $('ui').classList.remove('on'); hitSource = null; session = null; reticle.visible = false; });
+}
+$('exit').onclick = () => session && session.end();
+
+const fwd = new THREE.Vector3(), camPos = new THREE.Vector3(), camQ = new THREE.Quaternion();
+const faceCam = new THREE.Quaternion().setFromAxisAngle(AX_X, Math.PI/2);
+renderer.setAnimationLoop((t, frame) => {
+  if (frame && hitSource){
+    hasCand = false;
+    if (mode === 'surf'){
+      const res = frame.getHitTestResults(hitSource);
+      const pose = res.length && res[0].getPose(renderer.xr.getReferenceSpace());
+      if (pose){
+        reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
+        const sc = new THREE.Vector3(); reticle.matrix.decompose(candPos, candQ, sc);
+        hasCand = true; $('hint').textContent = 'Tryk for at placere vinduet.';
+      } else { reticle.visible = false; $('hint').textContent = 'Bevæg telefonen langsomt for at finde en flade…'; }
+    } else {
+      reticle.visible = false;
+      const xrCam = renderer.xr.getCamera();
+      xrCam.getWorldPosition(camPos); xrCam.getWorldQuaternion(camQ);
+      fwd.set(0,0,-1).applyQuaternion(camQ);
+      candPos.copy(camPos).addScaledVector(fwd, +$('dist').value);
+      candQ.copy(camQ).multiply(faceCam); hasCand = true;
+    }
+    if (ghost){
+      ghost.visible = hasCand;
+      if (hasCand){ ghost.position.copy(candPos); orient(ghost, candQ, +$('rot').value, +$('tilt').value); }
+    }
+  }
+  renderer.render(scene, camera);
+});
+
+// --- Understøttelse ---
+(async () => {
+  const btn = $('start');
+  if (!window.isSecureContext){ btn.textContent = 'Kræver HTTPS'; $('status').textContent = 'Siden skal åbnes via https://'; return; }
+  const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  if (!ok){ btn.textContent = 'AR ikke understøttet'; $('status').textContent = 'Åbn siden i Chrome på en ARCore-kompatibel Android-telefon.'; return; }
+  btn.disabled = false; btn.textContent = 'Start AR'; btn.onclick = startAR;
+})();
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+}
+</script>
+</body>
+</html>
