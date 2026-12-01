@@ -2,44 +2,79 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Vindue AR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>Lysning – vinduer i AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#14181b;--bg:#f4f1ea;--acc:#e4572e;--sun:#f2b134}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-#intro{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:32px 24px;max-width:560px;margin:auto}
-h1{font-size:40px;line-height:1.05;margin:0}
-.lead{font-size:17px;margin:0}
-ol{margin:0;padding-left:20px}
-button{font:inherit;border:0;border-radius:12px;min-height:48px;padding:0 18px;background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}
-button.primary{background:var(--acc);color:#fff;font-weight:700;font-size:18px}
-button:disabled{opacity:.45}
-#status{font-size:14px;opacity:.8}
-#ui{position:fixed;inset:0;pointer-events:none;display:none;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+/* Lysning – egen identitet: dagslys gennem en åbning.
+   Farver: blæk #0f1720, zenit-blå #2350e0, sollys #ffb627, papir #ffffff, dis #eef2f7 */
+:root{--ink:#0f1720;--ink2:#4a5563;--blue:#2350e0;--blue2:#e6ecfd;--sun:#ffb627;--paper:#fff;--haze:#eef2f7;--line:#dbe2ec;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font:16px/1.5 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+button{font:inherit;cursor:pointer}
+
+/* Intro */
+#intro{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+.bar{display:flex;align-items:center;gap:10px;padding:max(16px,env(safe-area-inset-top)) 20px 12px}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.01em}
+.hero{background:linear-gradient(180deg,#cfe0fb 0%,#eef4ff 55%,var(--paper) 100%);padding:8px 20px 28px;display:flex;flex-direction:column;gap:18px}
+.hero svg{width:100%;max-height:42vh}
+h1{font-size:clamp(32px,9vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.lead{font-size:17px;margin:0;color:var(--ink2);max-width:34em}
+.steps{padding:4px 20px 8px;display:grid;gap:10px;max-width:640px}
+.step{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;font-size:15px}
+.step b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue2);color:var(--blue);font-size:14px}
+.foot{padding:16px 20px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:640px}
+.btn{border:0;border-radius:var(--r);min-height:48px;padding:0 18px;background:var(--haze);color:var(--ink);font-weight:700}
+.btn.primary{background:var(--blue);color:#fff;font-size:18px;min-height:56px}
+.btn.primary:disabled{background:#9aa6b8}
+.btn:focus-visible,.chip:focus-visible,.card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#status{font-size:14px;color:var(--ink2)}
+.disc{font-size:13px;color:var(--ink2)}
+
+/* AR-overlay */
+#ui{position:fixed;inset:0;pointer-events:none;display:none;flex-direction:column;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 10px 0}
 #ui.on{display:flex}
 #top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-#msgs{display:flex;flex-direction:column;gap:6px;max-width:75%}
-.msg{background:#000a;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px}
-#meas{font-weight:600}
+#msgs{display:flex;flex-direction:column;gap:6px;max-width:78%}
+.msg{background:rgba(15,23,32,.78);backdrop-filter:blur(8px);color:#fff;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:500}
+#meas{font-weight:700;background:rgba(35,80,224,.9)}
 #meas:empty{display:none}
-#panel{pointer-events:auto;background:#fffffff0;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow-y:auto}
+#exit{pointer-events:auto;min-height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.92);font-weight:700;padding:0 16px}
+
+/* Bundark */
+#panel{pointer-events:auto;background:var(--paper);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(15,23,32,.18);display:flex;flex-direction:column;max-height:58vh;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#grab{border:0;background:none;padding:10px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink2);font-weight:600}
+#grab::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--line)}
+#body>*{flex:none}
+#body{overflow-y:auto;padding:4px 14px 6px;display:flex;flex-direction:column;gap:12px}
+#panel.min #body{display:none}
+.sec{font-size:12px;font-weight:700;color:var(--ink2);margin:0 0 -4px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--haze);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;border-radius:9px;min-height:44px;background:none;font-size:13px;font-weight:700;color:var(--ink2);line-height:1.15;padding:4px}
+.seg button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,32,.15)}
+.cards{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 4px}
+.card{flex:none;scroll-snap-align:start;width:96px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.card svg{width:56px;height:56px}
+.card .c{font-weight:800;font-size:13px;line-height:1.15}
+.card .d{font-size:12px;color:var(--ink2);white-space:nowrap}
+.card.on{border-color:var(--blue);background:var(--blue2)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex:none}
-.chip{flex:none;min-height:40px;padding:0 12px;font-size:14px;border-radius:20px}
-.chip.on{background:var(--ink);color:#fff}
-#types .chip{font-weight:600}
-#types .chip.on{background:var(--acc)}
-#sunBtn.on{background:var(--sun);color:var(--ink);font-weight:700}
-label{font-size:13px;display:flex;flex-direction:column;gap:2px;flex:1;min-width:130px}
-input[type=range]{width:100%;height:32px}
-#exit{pointer-events:auto;min-height:40px}
-.mode{display:flex;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px #0003}
-.mode button{border-radius:0;box-shadow:none;min-height:40px;font-size:14px}
-.mode button.on{background:var(--ink);color:#fff}
-#info,#sunInfo{font-size:13px;opacity:.8}
-#sunBox{display:flex;flex-direction:column;gap:6px;border-top:1px solid #0001;padding-top:8px}
-#sunBox[hidden]{display:none}
+.row .btn{flex:1;min-height:44px;font-size:14px;white-space:nowrap;padding:0 10px}
+.row .btn.primary{font-size:15px;min-height:44px}
+#sunBtn.on{background:var(--sun);color:var(--ink)}
+.mode{flex:1.4!important}
+label{font-size:13px;font-weight:600;display:block;flex:1;min-width:130px;color:var(--ink2)}
+label input{display:block}
+label span{color:var(--ink)}
+input[type=range]{width:100%;height:32px;accent-color:var(--blue)}
+#sunBox{display:flex;flex-direction:column;gap:6px;background:#fff6e0;border-radius:12px;padding:10px}
+#sunBox input{accent-color:#d98c00}
+#sunBox[hidden],#distRow[hidden]{display:none}
+#info,#sunInfo{font-size:13px;color:var(--ink2)}
+#info{font-weight:600}
 </style>
 <script type="importmap">{"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -47,16 +82,37 @@ input[type=range]{width:100%;height:32px}
 }}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="logo" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#0f1720"/><path d="M9 8h9v7H9z" fill="#ffb627"/><path d="M9 15h9l6 10H11z" fill="#ffb627" opacity=".45"/></symbol>
+</svg>
 <section id="intro">
-  <h1>Vinduer i AR</h1>
-  <p class="lead">Se ovenlys på skråtag og fladt tag, og facade- og gavlvinduer, i fuld størrelse. Med rigtigt sollys for dato og klokkeslæt.</p>
-  <ol>
-    <li>Vælg vinduestype og størrelse.</li>
-    <li>Peg mod loft, tag eller væg, og bevæg telefonen langsomt. Godt lys hjælper.</li>
-    <li>Tryk for at placere. Slå <b>Sollys</b> til for at se lysindfaldet.</li>
-  </ol>
-  <button class="primary" id="start" disabled>Starter…</button>
-  <div id="status">Kræver Android med Google Play Services for AR og Chrome. Tillad placering, så solens position bliver rigtig.</div>
+  <div class="bar"><svg width="30" height="30"><use href="#logo"/></svg><span class="brand">Lysning</span></div>
+  <div class="hero">
+    <svg viewBox="0 0 360 200" role="img" aria-label="Ovenlysvindue i et skråloft med sollys ned på gulvet">
+      <defs><linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b" stop-opacity=".75"/><stop offset="1" stop-color="#ffd36b" stop-opacity=".08"/></linearGradient>
+      <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7fc4"/><stop offset="1" stop-color="#b9d5ec"/></linearGradient></defs>
+      <path d="M0 160 L180 30 L360 160 L360 200 L0 200Z" fill="#fff"/>
+      <path d="M0 160 L180 30 L360 160" fill="none" stroke="#0f1720" stroke-width="3"/>
+      <path d="M0 190 H360" stroke="#dbe2ec" stroke-width="2"/>
+      <path d="M210 52 L250 81 L198 190 L118 190Z" fill="url(#beam)"/>
+      <g transform="translate(230 66) rotate(36)"><rect x="-26" y="-9" width="52" height="18" rx="2" fill="#0f1720"/><rect x="-21" y="-5" width="42" height="10" fill="url(#skyg)"/></g>
+      <ellipse cx="158" cy="190" rx="44" ry="5" fill="#ffb627" opacity=".55"/>
+      <circle cx="318" cy="34" r="14" fill="#ffb627"/>
+      <rect x="40" y="168" width="54" height="22" rx="4" fill="#e6ecfd"/><rect x="250" y="150" width="20" height="40" rx="3" fill="#e6ecfd"/>
+    </svg>
+    <h1>Se lyset, før du skærer hul</h1>
+    <p class="lead">Placér ovenlys, fladtagsvinduer og facadevinduer i fuld størrelse med telefonens kamera – og se, hvor solen rammer gulvet.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><b>1</b><span>Vælg vinduestype og størrelse.</span></div>
+    <div class="step"><b>2</b><span>Peg mod loft, tag eller væg, og bevæg telefonen langsomt. Godt lys hjælper.</span></div>
+    <div class="step"><b>3</b><span>Tryk for at placere. Slå <b style="all:unset;font-weight:800">Sollys</b> til for at se lysindfaldet.</span></div>
+  </div>
+  <div class="foot">
+    <button class="btn primary" id="start" disabled>Starter…</button>
+    <div id="status">Kræver Android med Google Play Services for AR og Chrome. Tillad placering, så solens position bliver rigtig.</div>
+    <div class="disc">Uafhængig prototype – ikke tilknyttet nogen vinduesproducent. Mål er vejledende.</div>
+  </div>
 </section>
 
 <div id="ui">
@@ -65,31 +121,33 @@ input[type=range]{width:100%;height:32px}
     <button id="exit">Luk</button>
   </div>
   <div id="panel">
-    <div class="chips" id="types"></div>
-    <div class="chips" id="sizes"></div>
-    <div class="row">
-      <div class="mode"><button id="mSurf" class="on">Flade</button><button id="mFree">Fri (langt væk)</button></div>
-      <button id="place">Placér</button>
-      <button id="sunBtn">Sollys</button>
-    </div>
-    <div id="sunBox" hidden>
-      <div id="sunInfo"></div>
+    <button id="grab" aria-label="Fold panel sammen"><span id="grabT">Skjul panel</span></button>
+    <div id="body">
+      <p class="sec">Vinduestype</p>
+      <div class="seg" id="types"></div>
+      <p class="sec">Størrelse</p>
+      <div class="cards" id="sizes"></div>
       <div class="row">
-        <label>Dato: <span id="dayV"></span><input type="range" id="day" min="1" max="365" step="1"></label>
-        <label>Klokken: <span id="timeV"></span><input type="range" id="time" min="240" max="1320" step="15"></label>
+        <div class="seg mode" style="grid-template-columns:1fr 1fr"><button id="mSurf" class="on">Flade</button><button id="mFree">Fri afstand</button></div>
+        <button class="btn primary" id="place">Placér</button>
       </div>
-      <label>Nord-korrektion: <span id="northV">0°</span><input type="range" id="north" min="-45" max="45" step="1" value="0"></label>
-    </div>
-    <div class="row">
-      <label>Drejning <input type="range" id="rot" min="-180" max="180" step="5" value="0"></label>
-      <label>Hældning <input type="range" id="tilt" min="-60" max="60" step="1" value="0"></label>
-    </div>
-    <div class="row" id="distRow" hidden>
-      <label>Afstand: <span id="distV">6.0 m</span><input type="range" id="dist" min="1" max="20" step="0.25" value="6"></label>
-    </div>
-    <div class="row">
-      <button id="undo">Fjern sidste</button><button id="clear">Ryd alle</button>
-      <span id="info"></span>
+      <div class="row" id="distRow" hidden>
+        <label>Afstand: <span id="distV">6.0 m</span><input type="range" id="dist" min="1" max="20" step="0.25" value="6"></label>
+      </div>
+      <div class="row">
+        <label>Drejning <input type="range" id="rot" min="-180" max="180" step="5" value="0"></label>
+        <label>Hældning <input type="range" id="tilt" min="-60" max="60" step="1" value="0"></label>
+      </div>
+      <div class="row"><button class="btn" id="sunBtn">Sollys</button><button class="btn" id="undo">Fjern sidste</button><button class="btn" id="clear">Ryd alle</button></div>
+      <div id="sunBox" hidden>
+        <div id="sunInfo"></div>
+        <div class="row">
+          <label>Dato: <span id="dayV"></span><input type="range" id="day" min="1" max="365" step="1"></label>
+          <label>Klokken: <span id="timeV"></span><input type="range" id="time" min="240" max="1320" step="15"></label>
+        </div>
+        <label>Nord-korrektion: <span id="northV">0°</span><input type="range" id="north" min="-45" max="45" step="1" value="0"></label>
+      </div>
+      <div id="info"></div>
     </div>
   </div>
 </div>
@@ -191,13 +249,13 @@ function corners(s){
 }
 
 const TYPES = [
-  {id:'sky',  name:'Ovenlys · skråtag', hint:'Peg mod skråloftet eller taget.', def:1, build:buildSky, sizes:[
+  {id:'sky',  name:'Ovenlys<br>skråtag', hint:'Peg mod skråloftet eller taget.', def:1, build:buildSky, sizes:[
     {code:'CK02',w:55,h:78},{code:'MK04',w:78,h:98},{code:'MK06',w:78,h:118},{code:'MK08',w:78,h:140},
     {code:'PK10',w:94,h:160},{code:'SK06',w:114,h:118},{code:'UK08',w:134,h:140}]},
-  {id:'flat', name:'Ovenlys · fladt tag', hint:'Peg mod det flade tag eller loftet.', def:1, build:buildFlat, sizes:[
+  {id:'flat', name:'Ovenlys<br>fladt tag', hint:'Peg mod det flade tag eller loftet.', def:1, build:buildFlat, sizes:[
     {code:'Kuppel 60×60',w:60,h:60,dome:1},{code:'Kuppel 90×90',w:90,h:90,dome:1},{code:'Kuppel 120×120',w:120,h:120,dome:1},
     {code:'Plan 90×90',w:90,h:90},{code:'Plan 100×150',w:100,h:150},{code:'Plan 120×220',w:120,h:220}]},
-  {id:'fac',  name:'Facade / gavl', hint:'Peg mod væggen eller gavlen.', def:1, build:buildFacade, sizes:[
+  {id:'fac',  name:'Facade<br>og gavl', hint:'Peg mod væggen eller gavlen.', def:1, build:buildFacade, sizes:[
     {code:'1 fag 60×120',w:60,h:120},{code:'2 fag 120×120',w:120,h:120,n:2},{code:'3 fag 180×120',w:180,h:120,n:3},
     {code:'Højt 2 fag 120×210',w:120,h:210,n:2},{code:'Trekant 300×150',w:300,h:150,tri:1},{code:'Trekant 500×250',w:500,h:250,tri:1}]}
 ];
@@ -364,20 +422,31 @@ function placeWindow(){
 }
 function updateInfo(){
   const s = active ? active.size : S();
-  $('info').textContent = `${placed.length} placeret · ${s.code} (${s.w}×${s.h} cm)${active && active.meas ? ' · ' + active.meas : ''}`;
+  $('info').textContent = `${placed.length} vindue${placed.length===1?'':'r'} placeret · ${s.code} (${s.w}×${s.h} cm)${active && active.meas ? ' · ' + active.meas : ''}`;
 }
 
 // ---------- UI ----------
-const renderTypes = () => $('types').innerHTML = TYPES.map((t,i) => `<button class="chip${i===typeIdx?' on':''}" data-i="${i}">${t.name}</button>`).join('');
-const renderSizes = () => $('sizes').innerHTML = T().sizes.map((s,i) => `<button class="chip${i===sizeIdx?' on':''}" data-i="${i}">${s.code}</button>`).join('');
+const renderTypes = () => $('types').innerHTML = TYPES.map((t,i) => `<button class="${i===typeIdx?'on':''}" data-i="${i}">${t.name}</button>`).join('');
+function sizeIcon(s){   // proportional skitse af vinduet
+  const k = 48/Math.max(s.w, s.h), w = s.w*k, h = s.h*k, x = 28-w/2, y = 28-h/2;
+  if (s.tri) return `<svg viewBox="0 0 56 56"><path d="M${x} ${y+h}H${x+w}L28 ${y}Z" fill="#b9d5ec" stroke="#0f1720" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 ${y+6}V${y+h}" stroke="#0f1720" stroke-width="2"/></svg>`;
+  const bars = Array.from({length:(s.n||1)-1}, (_,i) => `<path d="M${x+w*(i+1)/s.n} ${y}V${y+h}" stroke="#0f1720" stroke-width="2"/>`).join('');
+  const r = s.dome ? Math.min(w,h)/2 : 2;
+  return `<svg viewBox="0 0 56 56"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#b9d5ec" stroke="#0f1720" stroke-width="2.5"/>${bars}</svg>`;
+}
+const renderSizes = () => $('sizes').innerHTML = T().sizes.map((s,i) => {
+  const name = s.code.replace(/\s*\d+×\d+$/, '') || s.code;
+  return `<button class="card${i===sizeIdx?' on':''}" data-i="${i}">${sizeIcon(s)}<span class="c">${name}</span><span class="d">${s.w} × ${s.h} cm</span></button>`;
+}).join('');
+$('grab').onclick = () => { const m = $('panel').classList.toggle('min'); $('grabT').textContent = m ? 'Vis panel' : 'Skjul panel'; };
 function setHint(){ lastHint = ''; if (mode === 'free') $('hint').textContent = 'Indstil afstanden, sigt og tryk Placér. Justér hældning bagefter.'; }
 $('types').addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b) return;
+  const b = e.target.closest('button'); if (!b) return;
   typeIdx = +b.dataset.i; sizeIdx = T().def; active = null; $('tilt').value = 0; $('rot').value = 0;
   renderTypes(); renderSizes(); makeGhost(); setHint(); updateInfo();
 });
 $('sizes').addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b) return;
+  const b = e.target.closest('.card'); if (!b) return;
   sizeIdx = +b.dataset.i; renderSizes(); makeGhost();
   if (active && active.type === T()){
     const {group, baseQ, rot, tilt} = active;
