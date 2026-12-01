@@ -236,7 +236,8 @@ function renderSizes(){
   $('sizes').innerHTML = T().sizes.map((s,i) => `<button class="chip${i===sizeIdx?' on':''}" data-i="${i}">${s.code}</button>`).join('');
 }
 function setHint(){
-  $('hint').textContent = mode === 'surf' ? T().hint + ' Tryk, når ringen vises.' : 'Indstil afstanden, sigt og tryk Placér. Justér hældning bagefter.';
+  lastHint = '';
+  if (mode === 'free') $('hint').textContent = 'Indstil afstanden, sigt og tryk Placér. Justér hældning bagefter.';
 }
 $('types').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -290,19 +291,32 @@ async function startAR(){
 $('exit').onclick = () => session && session.end();
 
 const faceCam = new THREE.Quaternion().setFromAxisAngle(AX_X, Math.PI/2);
+let floating = false, lastHint = '';
 renderer.setAnimationLoop((t, frame) => {
   if (frame && hitSource){
     const xrCam = renderer.xr.getCamera();
     xrCam.getWorldPosition(camPos); xrCam.getWorldQuaternion(camQ);
     hasCand = false;
+    const vp = frame.getViewerPose(renderer.xr.getReferenceSpace());
+    const tracking = vp && !vp.emulatedPosition;
     if (mode === 'surf'){
-      const res = frame.getHitTestResults(hitSource);
+      const res = tracking ? frame.getHitTestResults(hitSource) : [];
       const pose = res.length && res[0].getPose(renderer.xr.getReferenceSpace());
       if (pose){
         reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
         reticle.matrix.decompose(candPos, poseQ, tmpS);
-        alignBase(poseQ, candQ); hasCand = true;
-      } else reticle.visible = false;
+        alignBase(poseQ, candQ); hasCand = true; floating = false;
+      } else {
+        // Ingen flade: vis preview svævende 1,5 m foran kameraet, så man altid kan se vinduet
+        reticle.visible = false; floating = true;
+        fwd.set(0,0,-1).applyQuaternion(camQ);
+        candPos.copy(camPos).addScaledVector(fwd, 1.5);
+        candQ.copy(camQ).multiply(faceCam); hasCand = true;
+      }
+      const msg = !tracking ? 'Kameraet har mistet sporingen. Tænd mere lys og bevæg telefonen langsomt.'
+        : floating ? 'Ingen flade fundet endnu – peg mod noget med mønster eller struktur, og tænd mere lys. Du kan også trykke for at placere vinduet 1,5 m foran dig.'
+        : T().hint + ' Tryk for at placere.';
+      if (msg !== lastHint){ $('hint').textContent = msg; lastHint = msg; }
     } else {
       reticle.visible = false;
       fwd.set(0,0,-1).applyQuaternion(camQ);
